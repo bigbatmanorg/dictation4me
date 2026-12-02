@@ -12,7 +12,7 @@ Snapshot: **2026-11-17**. This package contains actual source implementation, no
 | Non-destructive AI proposals, preset CRUD, source conflict checks | `engine.py`, `presets.py` | Engine async tests | Configured model **NOT RUN** |
 | Hotkey first/second/third press, cancellation and persisted delivery intents | `engine.py`, `storage.py` | Mock desktop tests | KDE Wayland portal key presses **PASS**; Windows **NOT RUN** |
 | Authenticated local IPC, process separation, CLI | `ipc.py`, `service.py`, `cli.py` | Real subprocess service/IPC test | Interactive login lifecycle **NOT RUN** |
-| NativeHTMLKit Python notebook, settings, revision/history, quick, recovery UI | `gui.py` + `assets/notebook.*` | Mock public-SDK contract tests | Real window with uinput input on KDE Wayland **PASS**; Windows **NOT RUN** |
+| Qt (PySide6) notebook, settings, revision/history, quick, recovery UI, tray, live window | `ui/` | 21 offscreen Qt tests against an in-process engine | Real window, tray, live window, real STT/AI on KDE Wayland **PASS** (2026-12-02); Windows **NOT RUN** |
 | KDE portal shortcut / Linux clipboard and optional injection | `desktop/portal.py`, `desktop/linux.py`, `desktop/x11.py` | Source review, pure logic | KDE portal + Wayland clipboard **PASS**; ydotool paste / X11 **NOT RUN** |
 | Win32 hotkeys / clipboard / safe paste attempts | `desktop/windows.py` | Source review, cross-platform tests | Windows GUI session **NOT RUN** |
 | Backup/Markdown export, safe restore | `portable.py` | ZIP/SQLite round-trip and attack tests | Non-test user data **NOT RUN** |
@@ -61,3 +61,7 @@ Released as v0.2.0 (Beta). Real-desktop evidence: [`qualification/runs/`](../qua
 ## Release 0.3.0 — 2026-11-17
 
 Redesigned interface (docs/ui-redesign/README.md), real paste outcome in the status, PyPI distribution with Trusted Publishing. Verified on KDE Plasma 6.6 Wayland with real input; the NOT RUN gates listed for 0.2.0 still apply.
+
+## Release 0.4.0 — 2026-12-02
+
+The NativeHTMLKit GUI and the service's D-Bus tray were replaced by a Qt Widgets (PySide6) notebook with its own tray icon and a Qt live window (ADR-009). Service, storage, audio, providers and desktop adapters are unchanged. Evidence: [`qualification/runs/2026-12-02-qt-rewrite/REPORT.md`](../qualification/runs/2026-12-02-qt-rewrite/REPORT.md). Still NOT RUN: Windows desktop ([checklist](WINDOWS_TESTING.md)), live-window focus with a real target app, global shortcut and paste re-check after the GUI change, login autostart, screen reader, IME, HiDPI scaling, X11.

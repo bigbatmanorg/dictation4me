@@ -101,3 +101,61 @@ def test_missing_realtime_model_explains_fix():
     with pytest.raises(AppError) as info:
         realtime.RealtimeStream({"realtime_model": ""})
     assert "realtime model" in info.value.hint.lower()
+
+
+class _ScriptedSocket:
+    """Fake realtime server: sends text only for the first `talk_until` seconds of audio."""
+
+    def __init__(self, talk_until: float):
+        self.talk_until = talk_until
+        self.audio = 0.0
+        self.outbox: asyncio.Queue = asyncio.Queue()
+        self.outbox.put_nowait(json.dumps({"type": "session.created"}))
+        self.sent_text = ""
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def send(self, raw):
+        message = json.loads(raw)
+        if message["type"] == "input_audio_buffer.append":
+            self.audio += len(base64.b64decode(message["audio"])) / 32000
+            if self.audio <= self.talk_until and int(self.audio * 10) % 10 == 0:
+                await self.outbox.put(json.dumps({"type": "transcription.delta", "delta": " word"}))
+                self.sent_text += " word"
+        elif message.get("final"):
+            await self.outbox.put(json.dumps({"type": "transcription.done", "text": self.sent_text}))
+
+    async def recv(self):
+        return await self.outbox.get()
+
+
+def _speak(stream, seconds: float):
+    t = np.arange(1600) / 16000
+    voiced = (np.sin(2 * np.pi * 220 * t) * 6000).astype(np.int16).tobytes()  # 100 ms, RMS ~4200
+    for _ in range(int(seconds * 10)):
+        stream.feed(voiced, 16000, 1)
+        time.sleep(.002)
+
+
+@pytest.mark.parametrize("talk_until,stalled", [(30.0, False), (5.0, True)])
+def test_stalled_live_model_falls_back_to_full_recording(monkeypatch, talk_until, stalled):
+    """The server stops sending text while the speaker continues: the final text must not be cut."""
+    import websockets
+    socket = _ScriptedSocket(talk_until)
+    monkeypatch.setattr(websockets, "connect", lambda *a, **k: socket)
+    monkeypatch.setattr(realtime, "resolve", lambda cfg: "")
+    stream = realtime.RealtimeStream({"base_url": "http://x/v1", "realtime_model": "m"})
+    stream.start()
+    _speak(stream, 20)
+    if stalled:
+        with pytest.raises(AppError) as caught:
+            stream.finish(timeout=10)
+        assert caught.value.code == "REALTIME_STALLED"
+        assert stream.stalled and "chars" in stream.summary()
+    else:
+        assert stream.finish(timeout=10).startswith("word")
+        assert not stream.stalled

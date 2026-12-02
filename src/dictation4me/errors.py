@@ -56,7 +56,7 @@ HINTS = {
     "SERVICE_UNAVAILABLE": f"Start it with 'dictation4me service start'; details in {_STATE_DIR}/service.log",
     "STARTUP": f"Run 'dictation4me service run' in a terminal to see the error, or read {_STATE_DIR}/service.log",
     "ALREADY_RUNNING": "Use 'dictation4me service restart' to replace the running service",
-    "GUI_UNAVAILABLE": "Reinstall dictation4me (uv tool install --reinstall .) to get the NativeHTMLKit package",
+    "GUI_UNAVAILABLE": "Reinstall dictation4me (uv tool install --reinstall dictation4me) to get the PySide6 (Qt) package",
     "BUSY": "Wait until the current recording or transcription finishes",
     "RECOVERY_PENDING": "Open Recovery to retry or discard the failed recording",
     "DELIVERED": "Use 'Copy again' (or 'dictation4me paste-last') to deliver it once more",
@@ -80,7 +80,7 @@ class AppError(RuntimeError):
     def describe(self) -> str:
         """Message plus how to fix it, for people."""
         hint = self.hint
-        return f"{self}. Fix: {hint}" if hint else str(self)
+        return f"{str(self).rstrip('.')}. Fix: {hint}" if hint else str(self)
 
 
 class Conflict(AppError):

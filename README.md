@@ -1,7 +1,7 @@
 <h1 align="center">Dictation4me</h1>
 
 <p align="center"><b>Press a shortcut, speak, press again — your words are typed into any app.</b><br>
-Live transcription, AI-assisted voice notes and a native notebook for KDE Plasma (Wayland).<br>
+Live transcription, AI-assisted voice notes and a Qt notebook for KDE Plasma (Wayland), with Windows support in progress.<br>
 Your own speech and AI servers. Your notes stay on your computer.</p>
 
 <p align="center">
@@ -22,7 +22,7 @@ Your own speech and AI servers. Your notes stay on your computer.</p>
 - ✨ **AI rewrite with review.** Turn a rambling call transcript into a meeting summary, a polite email or a task list. You get a proposal and choose *Replace*, *Keep as version* or *New note*; every change is versioned.
 - 🔌 **Bring your own servers.** Any OpenAI-compatible endpoint (LiteLLM, vLLM, LocalAI, OpenAI). Speech and AI are configured separately; keys live in the OS keyring.
 - 🛟 **Nothing gets lost.** Failed recordings wait in Recovery with a "how to fix" hint. Errors everywhere tell you what to do, and `dictation4me doctor` checks your setup.
-- 🧭 **Tray icon** with recording state, plus a background service that keeps working when the window is closed.
+- 🧭 **Tray icon** with recording state. Closing the window keeps the app in the tray, and the background service keeps dictation working even when the window quits.
 
 | Notes | AI rewrite proposal |
 |---|---|
@@ -118,9 +118,10 @@ Running LiteLLM + vLLM? There's a ready-made config in the [user guide appendix]
 | Global shortcut | ✅ desktop portal | X11 key grab / `dictation4me toggle` | ⚠️ RegisterHotKey, not verified |
 | Typing into the active app | ✅ Remote Control portal | X11: xdotool | ⚠️ SendInput, not verified |
 | Live transcription + live window | ✅ | ✅ expected | ⚠️ untested |
-| Tray icon | ✅ | ✅ (StatusNotifierItem) | ❌ not yet |
+| Installer | `uv tool install` | `uv tool install` | `uv tool install` (no .exe installer yet) |
+| Tray icon | ✅ | ✅ (StatusNotifierItem) | ⚠️ Qt notification-area icon, not verified |
 
-Not included: macOS, cloud sync, rich-text editing (Markdown with preview instead).
+Not included: macOS, cloud sync, rich-text editing (Markdown with preview instead). Windows testers: see the [Windows checklist](https://github.com/bigbatmanorg/dictation4me/blob/main/docs/WINDOWS_TESTING.md).
 
 ## Development
 
@@ -131,7 +132,7 @@ uv run ruff check src tests && uv run pytest -q
 uv run dictation4me gui
 ```
 
-Tests use isolated profiles (`DICTATION4ME_HOME`) and never touch your real shortcut, tray or keyring. Real-desktop behaviour is verified separately and recorded under [`qualification/runs/`](https://github.com/bigbatmanorg/dictation4me/tree/main/qualification/runs). Releases are published to PyPI from GitHub Actions with Trusted Publishing.
+The GUI is Qt Widgets (PySide6) in `src/dictation4me/ui/`; everything else (service, storage, audio, providers, desktop adapters) runs without Qt. Tests use isolated profiles (`DICTATION4ME_HOME`) and never touch your real shortcut, tray or keyring; the Qt tests run offscreen (`QT_QPA_PLATFORM=offscreen` is set automatically). Real-desktop behaviour is verified separately and recorded under [`qualification/runs/`](https://github.com/bigbatmanorg/dictation4me/tree/main/qualification/runs). Releases are published to PyPI from GitHub Actions with Trusted Publishing.
 
 ## License
 

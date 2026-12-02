@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0 — 2026-12-02
+
+### Interface
+- **New Qt (PySide6) interface** replacing NativeHTMLKit. Same layout and dark look as 0.3, now built from native Qt widgets: native text editing, file dialogs, menus and keyboard shortcuts on Linux and Windows.
+- **Classic tray app:** the tray icon now belongs to the notebook and works on Windows too. Closing the window hides it to the tray; middle-click the icon to start or stop dictation; the menu can quit the window only or also stop dictation. `dictation4me gui --minimized` starts in the tray (used for login autostart).
+- Opening Dictation4me again brings the existing window forward (`dictation4me gui --tab settings` jumps to a tab).
+- The window keeps working while the background service is down and reconnects when it returns.
+- The live transcript window is a small Qt window that does not take keyboard focus and closes itself when dictation ends.
+
+### Live transcription
+- **Live switch** on the Dictation page and in the tray menu; Settings › Speech-to-text now says plainly whether live mode is on and warns when a live model is set but not used.
+- Long dictations: the live window always shows the newest words (before, text past about three lines was cut off and looked frozen).
+- If the server's live model stops following your speech, the window says "Live text paused" and the final text comes from the normal model on the full saved recording, so the end of a dictation is never lost.
+- One content-free line per live dictation in `service.log` (durations and which model produced the final text) for troubleshooting.
+
+### Windows
+- No console windows: the notebook, live window and shortcuts use `pythonw.exe`, helpers start detached.
+- Start Menu shortcut with the app icon; taskbar grouping under the app's own identity.
+- CI builds the wheel and loads the Qt window from it on Windows and Linux. A manual checklist for real-desktop testing is in `docs/WINDOWS_TESTING.md`.
+
+### Removed
+- `nativehtmlkit` dependency, the HTML/CSS assets and the service-side D-Bus tray. Settings and notes from 0.3 are used as they are.
+
+
 ## 0.3.0 — 2026-11-17
 
 ### Interface

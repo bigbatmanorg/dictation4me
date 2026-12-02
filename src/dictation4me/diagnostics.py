@@ -21,7 +21,7 @@ def doctor(paths: Paths) -> dict:
     info = {"dictation4me": __version__, "python": sys.version.split()[0],
             "platform": platform.platform(), "session": state,
             "service_reachable": False,
-            "nativehtmlkit": None,
+            "pyside6": None,
             "audio_dependency": False, "audio_input_count": None,
             "clipboard_copy_available": None, "paste_backend_ready": False,
             "keyring_available": False, "sqlite_fts5": False, "configuration": "missing",
@@ -34,11 +34,13 @@ def doctor(paths: Paths) -> dict:
         info["hotkey"] = state_reply["hotkey"]
     except Exception:
         info["issues"].append("Background service is not running. Fix: " + HINTS["SERVICE_UNAVAILABLE"])
-    for package in ("nativehtmlkit",):
+    try:
+        info["pyside6"] = importlib.metadata.version("PySide6-Essentials")
+    except importlib.metadata.PackageNotFoundError:
         try:
-            info[package] = importlib.metadata.version(package)
+            info["pyside6"] = importlib.metadata.version("PySide6")
         except importlib.metadata.PackageNotFoundError:
-            info["issues"].append(f"Python package '{package}' is missing. Fix: " + HINTS["GUI_UNAVAILABLE"])
+            info["issues"].append("Python package 'PySide6' is missing. Fix: " + HINTS["GUI_UNAVAILABLE"])
     try:
         from .audio import devices
         info["audio_input_count"] = len(devices())

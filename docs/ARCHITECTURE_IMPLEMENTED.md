@@ -4,8 +4,9 @@
 
 ## Process model
 
-- `dictation4me service run`: pure-Python per-user resident service; creates singleton lock + token-authenticated localhost JSON RPC, opens SQLite in WAL mode, initializes presets, recovers interrupted jobs, registers platform shortcut, and periodically expires completed temporary results. No NativeHTMLKit window is created here.
-- `dictation4me gui`: starts NativeHTMLKit through its **public Python SDK**. Because `Application.start()` reexecutes the backend, service initialization occurs **inside** the `with Application.start(...)` backend role. The GUI has no SQLite writes; calls go through the resident process. On Linux the GUI starts a missing service with `systemd-run --user` as its own transient unit (`dictation4me-service-<hash>`), because the NativeHTMLKit host runs the backend inside a systemd unit whose cgroup is killed when the window closes. Environment variables are forwarded by name only (`--setenv=NAME`). Without systemd it falls back to a detached process.
+- `dictation4me service run`: pure-Python per-user resident service; creates singleton lock + token-authenticated localhost JSON RPC, opens SQLite in WAL mode, initializes presets, recovers interrupted jobs, registers platform shortcut, and periodically expires completed temporary results. It imports no GUI toolkit.
+- `dictation4me gui [--tab …] [--minimized]`: the Qt (PySide6) notebook. It starts a missing service (on Linux with `systemd-run --user` as its own transient unit `dictation4me-service-<hash>`, environment forwarded by name only; otherwise a detached process), then talks to it only through RPC — it never opens SQLite. A per-user `QLocalServer` (Unix socket in the runtime dir, named pipe on Windows) makes it single-instance: a second launch forwards `show:<tab>` and exits. The same process owns the tray icon; closing the window hides it to the tray, and quitting the GUI leaves the service running. Login autostart runs `gui --minimized`.
+- `dictation4me live`: short-lived frameless Qt window started by the service while realtime dictation runs; it polls `live.get`, never takes focus, and exits once dictation is over.
 - `dictation4me toggle`: sends a local `capture.toggle` command, launching the resident service on first use if required. This is also the KDE desktop custom-shortcut fallback.
 - There is no ordinary remote listener and no HTTP server. Control endpoint is `127.0.0.1` with private token and strict message size. Neither SQLite nor the plaintext credentials are exposed through RPC.
 
@@ -18,18 +19,19 @@
 5. Delivering a quick result **first inserts** a delivery-attempt ID and content hash, then performs clipboard ownership/readback and (when explicitly enabled) a simulated paste. Unknown paste outcomes are not automatically retried after restart.
 6. `quick_items` and successful quick WAV data follow configurable retention; unresolved audio is not automatically deleted. SQLite backup uses its online-backup API; user-specified export archive is explicitly unencrypted.
 
-## NativeHTMLKit UI
+## Qt UI (`src/dictation4me/ui/`)
 
-- `assets/notebook.html` and `notebook.css` are local assets loaded from package data; the Core renderer doesn't fetch remote UI resources.
-- `gui.py` uses `Document.on`, `get_value`, `set_value`, `set_text`, `replace_html`, `show_dialog`, `close_dialog`, `focus`, and window callbacks from the public SDK. The Markdown preview escapes source text before creating allowed markup; only app-generated DOM fragments go through `replace_html`.
-- The UI is intentionally a controlled custom HTML/CSS layout, not a plugin, virtual-DOM or view-spec framework. `nativehtmlkit_ui` is not required, avoiding its early-release fixed-tree/list constraints.
-- On small screens the AI inspector becomes a drawer. Desktop keyboard shortcuts Ctrl+N/S/K use `Document.prevent_default` and the SDK event bus.
-- The UI poller runs concurrently with events; `threading.RLock` serializes note/quick transitions. SDK calls are documented thread-safe; source UI callbacks should still be validated on actual native platforms.
+- `app.py` (entry points, identity, single instance), `window.py` (top bar, pages, polling, error handling), `notes.py`, `pages.py` (Dictation, Recovery), `settings.py`, `tray.py`, `live.py`, `theme.py` (stylesheet and bundled SVG icons), `presentation.py` (pure state-to-text rules, no Qt), `client.py` (RPC client and thread-to-UI relay).
+- All widgets are touched only on the UI thread. Status polling and slow RPCs (provider tests, paste permission) run on worker threads and deliver results through a queued Qt signal. User actions call the local RPC synchronously.
+- The Markdown preview reuses `markdown.render` (escapes first) in a `QTextBrowser` with link opening disabled; no remote resources.
+- Autosave: 650 ms debounce after typing; text stays in the editor and is marked "Not saved" until the service acknowledges the `edit_seq` CAS write. Closing with unsaved text asks before discarding.
+- Every action runs through `MainWindow.run`: `AppError` becomes a toast; other exceptions log type and stack only (no values) to `state/gui.log`.
+- Global shortcuts, clipboard and paste are **not** done with Qt; they stay in `desktop/` inside the service.
 
 ## Platform-specific risks isolated in `desktop/`
 
-- KDE Wayland uses GlobalShortcuts portal, with manual KDE command shortcut fallback. The backend deliberately does not steal focus or require a hidden NativeHTMLKit window. Clipboard uses `wl-copy`/`wl-paste`; optional uinput-based delivery is explicitly consented, not auto-authorized.
-- Windows uses Win32 `RegisterHotKey`, clipboard owner and `SendInput`. Paste checks the captured original top-level foreground HWND; it cannot prove the original text control or caret is unchanged. It never bypasses elevated application security.
+- KDE Wayland uses GlobalShortcuts portal, with manual KDE command shortcut fallback. The backend deliberately does not steal focus or require a hidden window. Clipboard uses `wl-copy`/`wl-paste`; optional uinput-based delivery is explicitly consented, not auto-authorized.
+- Windows uses Win32 `RegisterHotKey`, clipboard owner and `SendInput`. GUI processes run under `pythonw.exe` and helpers are spawned detached (`procs.py`), so no console windows appear. Paste checks the captured original top-level foreground HWND; it cannot prove the original text control or caret is unchanged. It never bypasses elevated application security.
 - X11 uses Xlib passive hotkey grabs and xclip/xdotool as a best-effort fallback, with separate acceptance requirement. macOS is not implemented.
 
 ## Failure model

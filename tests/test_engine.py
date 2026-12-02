@@ -439,15 +439,20 @@ def test_two_press_flow_pastes_automatically(make_engine, monkeypatch):
 
 
 def test_gui_flow_mapping():
-    from dictation4me.gui import NotebookUI
+    from dictation4me.ui import presentation
     for flow in ("paste", "copy", "review"):
-        quick = NotebookUI._flow_settings(flow)
-        assert NotebookUI._flow(quick) == flow
+        quick = presentation.flow_settings(flow)
+        assert presentation.flow(quick) == flow
 
 
 class FakeStream:
+    stalled = False
+
     def __init__(self, cfg, *, text="live words", fail=False):
         self.text, self.fail, self.fed, self.state, self.error = text, fail, 0, "live", None
+
+    def summary(self):
+        return "fake"
 
     def start(self):
         pass

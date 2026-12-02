@@ -1,5 +1,7 @@
 # NativeHTMLKit public API usage and feature gates
 
+> **Historical (0.2–0.3).** Since 0.4.0 the GUI is Qt/PySide6; see [ADR-009](adr/009-qt-pyside6.md).
+
 **Reviewed public release baseline, 2026-11-16:** NativeHTMLKit Core 1.0.3, Python SDK 0.1.2, Python UI 0.1.1. Confirm latest versions when implementing; these are documented release numbers, not lifetime pins. Source links in `docs/15_SOURCES.md`.
 
 ## Dependency discipline

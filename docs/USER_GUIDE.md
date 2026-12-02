@@ -21,8 +21,8 @@ Dictation4me lets you dictate into any application with a global shortcut and ke
 
 | Part | What it does |
 |---|---|
-| **Background service** | Owns the microphone, the global shortcut, the notes database and all server requests. It keeps running when you close the window, starts at login if you choose, and shows a **tray icon**. |
-| **Notebook window** | Notes, quick-dictation history, Recovery and Settings. Open it from the app menu, the tray icon or `dictation4me gui`. |
+| **Background service** | Owns the microphone, the global shortcut, the notes database and all server requests. It keeps running when you close or quit the window. |
+| **Notebook window** | Notes, quick-dictation history, Recovery and Settings, plus the **tray icon**. Closing the window hides it to the tray; with `init --autostart` it starts at login in the tray. Open it from the app menu, the tray icon or `dictation4me gui`. |
 | **Live window** | A small window that shows your words while you dictate (live mode only). |
 | **Command line** | `dictation4me …` for setup, diagnostics, backups and scripting. |
 
@@ -33,7 +33,7 @@ The service is the single source of truth. The window and CLI talk to it over an
 ### Requirements
 
 - **Linux:** KDE Plasma 6 on Wayland is the primary target (X11 works with reduced features). glibc 2.39 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+).
-- **Windows:** experimental. The automated test suite passes on Windows x64, but the app has not yet been verified on a real Windows desktop, and there is no tray icon or live window there.
+- **Windows:** experimental. The automated test suite passes on Windows x64 and the same Qt window, tray and live window are used there, but the app has not yet been verified on a real Windows desktop ([checklist](WINDOWS_TESTING.md)).
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - A microphone, and an OpenAI-compatible speech-to-text server (an AI server is optional).
 
@@ -161,7 +161,7 @@ The **Dictation** tab shows the current state and the last result. You can edit 
 
 ![Tray menu](screenshots/tray-menu.png)
 
-The microphone in the system tray shows the state (red dot while recording, a warning sign if something needs attention). Click it to open the notebook; right-click for *Start/Stop dictation* and *Quit background service*.
+The Dictation4me icon in the system tray shows the state with a coloured dot (red while recording, amber while working, blue when text is ready). Click it to open the notebook; middle-click starts or stops dictation. Right-click for *Start/Stop dictation*, *Quit window (keep dictation running)* and *Quit and stop dictation*.
 
 ## 5. The notebook
 

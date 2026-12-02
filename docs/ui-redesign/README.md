@@ -1,5 +1,7 @@
 # Interface design (since 0.3.0)
 
+> **Historical (0.2–0.3).** Since 0.4.0 the GUI is Qt/PySide6; see [ADR-009](../../design-spec/adr/009-qt-pyside6.md).
+
 A flatter, more compact notebook modelled on the [NativeHTMLKit documentation site](https://nativehtmlkit.github.io/). It is built directly on the NativeHTMLKit Python SDK, with hand-written HTML/CSS and Python callbacks: no UI library, no JavaScript. All functionality of 0.2.0 is kept; only the layout and visual design changed.
 
 | Reference: nativehtmlkit.github.io | Redesign |

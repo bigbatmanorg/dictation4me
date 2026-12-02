@@ -10,8 +10,14 @@ jobs:
         os: [ubuntu-24.04, windows-2022]
         python-version: ['3.12', '3.13']
     runs-on: ${{ matrix.os }}
+    env:
+      # Qt widgets render without a display; these are not native desktop tests.
+      QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
+      - name: Qt and PortAudio runtime libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libportaudio2
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python-version }}
@@ -20,5 +26,14 @@ jobs:
       - run: uv run pytest -q
       - run: uv run python -m compileall -q src tests
       - run: uv build
-      # Real microphone, portal, focus, target-field paste and native GUI
-      # cannot be certified in CI headless runners. Record separately.
+      - name: Installed-wheel smoke test (Qt window loads from the wheel)
+        shell: bash
+        run: |
+          uv venv wheel-venv
+          if [ "$RUNNER_OS" = "Windows" ]; then PY=wheel-venv/Scripts/python.exe; else PY=wheel-venv/bin/python; fi
+          uv pip install --python "$PY" dist/*.whl
+          DICTATION4ME_HOME="$RUNNER_TEMP/d4m" "$PY" -I -c "from dictation4me.ui.app import create_application; from dictation4me.ui.theme import state_icon; create_application(['ci']); state_icon('recording'); print('ok')"
+          DICTATION4ME_HOME="$RUNNER_TEMP/d4m" "$PY" -I -m dictation4me init --dry-run
+      # Real microphone, portal, focus, target-field paste, tray and native GUI
+      # cannot be certified in CI headless runners. Record separately
+      # (docs/WINDOWS_TESTING.md, qualification/runs/).

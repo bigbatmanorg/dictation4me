@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import sys
 import threading
 import time
 import uuid
@@ -288,6 +289,7 @@ class Engine:
                 "mode": self._session.get("mode") if self._session else None,
                 "note_id": self._session.get("note_id") if self._session else None,
                 "stream": stream.state if stream else None, "text": stream.text if stream else "",
+                "stalled": bool(stream and stream.stalled),
                 "error": stream.error.describe() if stream and stream.error else "",
                 "shortcut": self.active_shortcut(),
                 "flow": ("paste" if self.settings["quick"]["auto_deliver"]
@@ -299,13 +301,9 @@ class Engine:
             return
         if desktop.session_type() == "headless":
             return
-        import subprocess
-        import sys
+        from .procs import spawn_gui
         try:
-            self._live_window = subprocess.Popen(
-                [sys.executable, "-m", "dictation4me", "live"], stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-                start_new_session=True)
+            self._live_window = spawn_gui("live")
         except OSError:
             self._live_window = None
 
@@ -376,10 +374,18 @@ class Engine:
                 except AppError as exc:
                     if exc.code == "NO_SPEECH":
                         raise
-                    desktop.notify("Live transcription failed — using the normal model. " + exc.describe()[:120])
+                    if exc.code == "REALTIME_STALLED":
+                        desktop.notify("Live text stopped early — transcribing the full recording with the "
+                                       "normal model.")
+                    else:
+                        desktop.notify("Live transcription failed — using the normal model. "
+                                       + exc.describe()[:120])
                 finally:
                     if stream is self._live_stream:
                         self._live_stream = None
+                    # Content-free diagnostics for service.log (no transcript text).
+                    print(f"realtime {session['recording_id'][:8]}: {stream.summary()}; final from "
+                          f"{'realtime' if result else 'batch'} model", file=sys.stderr, flush=True)
             if result is None:
                 result = self.stt(self.paths.media_path(r["file_relpath"]), stt_cfg)
             if not self._is_live(session, job_id):

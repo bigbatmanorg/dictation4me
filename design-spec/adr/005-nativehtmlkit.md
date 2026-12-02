@@ -1,6 +1,6 @@
 # ADR-005: NativeHTMLKit public SDK and Markdown source editor
 
-**Status:** accepted.
+**Status:** superseded by [ADR-009](009-qt-pyside6.md) on 2026-12-02 (GUI moved to Qt/PySide6).
 
 **Decision:** NativeHTMLKit Python SDK for windows/documents/editor; optional public UI library for basic components. No Core/host/protocol imports from app or UI library. `<textarea>` Markdown source, optional sanitized read-only preview. Platform tray and global shortcuts remain separate OS adapter concerns.
 

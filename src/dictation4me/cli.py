@@ -18,6 +18,7 @@ from .ipc import invoke
 from .onboarding import install_desktop, uninstall_desktop
 from .paths import Paths
 from .portable import backup, export_markdown, restore
+from .procs import detached_kwargs
 from .storage import Notebook
 
 SERVICE_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "PYTHONPATH", "VIRTUAL_ENV",
@@ -57,8 +58,8 @@ def _systemd_unit(paths: Paths) -> str:
 def _spawn_systemd(paths: Paths, argv: list[str], env: dict) -> bool:
     """Start the service as its own transient user unit.
 
-    The notebook backend runs inside the NativeHTMLKit host's systemd unit; a
-    plain child process shares that cgroup and is killed when the window closes.
+    A plain child would share the launcher's cgroup (the desktop's app scope for
+    the notebook), so a session or scope cleanup could take the service with it.
     Variables are passed by name (``--setenv=NAME``) so values, including API
     keys, are never placed on a command line.
     """
@@ -91,16 +92,9 @@ def ensure_service(paths: Paths, *, timeout: float = 8) -> dict:
     env = _service_env(paths)
     if not _spawn_systemd(paths, argv, env):
         log = (paths.state / "service.log").open("ab")
-        flags = 0
-        kwargs = {}
-        if sys.platform == "win32":
-            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-        else:
-            kwargs["start_new_session"] = True
         try:
-            subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                             close_fds=(sys.platform != "win32"), creationflags=flags, env=env,
-                             **kwargs)
+            subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=env,
+                             **detached_kwargs())
         finally:
             log.close()
     deadline = time.monotonic() + timeout
@@ -121,7 +115,9 @@ def parser() -> argparse.ArgumentParser:
     init.add_argument("--dry-run", action="store_true")
     init.add_argument("--autostart", action="store_true")
     init.add_argument("--no-desktop", action="store_true")
-    sub.add_parser("gui", help="Open the notebook window")
+    gui = sub.add_parser("gui", help="Open the notebook window (Qt); stays in the tray when closed")
+    gui.add_argument("--tab", choices=["notes", "quick", "recovery", "settings"])
+    gui.add_argument("--minimized", action="store_true", help="Start in the tray without opening the window")
     sub.add_parser("quick-review", help="Open notebook on Quick tab")
     sub.add_parser("live", help="Live transcript window (opened automatically when realtime is on)")
     sub.add_parser("toggle", help="Same as pressing the shortcut: start, stop or deliver")
@@ -259,11 +255,13 @@ def main(argv=None) -> int:
                 output(ensure_service(paths))
             return 0
         if args.command == "live":
-            from .gui import live_main
+            from .ui.app import live_main
             return live_main()
         if args.command in ("gui", "quick-review"):
-            from .gui import main as gui_main
-            return gui_main(initial_tab="quick" if args.command == "quick-review" else "notes")
+            from .ui.app import main as gui_main
+            if args.command == "quick-review":
+                return gui_main([], initial_tab="quick")
+            return gui_main([], initial_tab=args.tab, minimized=args.minimized)
         if args.command == "doctor":
             report = doctor(paths)
             output(report)
