@@ -359,6 +359,9 @@ def test_presentation_rules():
 
 
 def test_second_launch_is_forwarded_even_from_a_deep_profile(qapp, tmp_path, monkeypatch):
+    import subprocess
+    import sys
+
     from dictation4me.paths import Paths
     from dictation4me.ui.app import SingleInstance
     deep = tmp_path / ("very-long-folder-name-" * 5) / "profile"
@@ -367,13 +370,18 @@ def test_second_launch_is_forwarded_even_from_a_deep_profile(qapp, tmp_path, mon
     received = []
     first = SingleInstance(paths)
     assert first.listen(received.append)
-    assert SingleInstance(paths).forward("show:settings")
-    for _ in range(50):
+    # A real second launch is another process (also: PySide keeps the GIL in blocking waits).
+    code = ("import sys; from dictation4me.paths import Paths; from dictation4me.ui.app import SingleInstance;"
+            "from PySide6.QtCore import QCoreApplication; app = QCoreApplication([]);"
+            "sys.exit(0 if SingleInstance(Paths.discover()).forward('show:settings') else 3)")
+    second = subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "DICTATION4ME_HOME": str(deep)})
+    for _ in range(1500):
         QApplication.processEvents()
-        if received:
+        if second.poll() is not None and received:
             break
         time.sleep(.01)
     assert received == ["show:settings"]
+    assert second.wait(10) == 0  # the second launch exits only after the window confirmed
     first.server.close()
 
 

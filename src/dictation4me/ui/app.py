@@ -60,9 +60,12 @@ class SingleInstance:
         if not socket.waitForConnected(500):
             return False
         socket.write(message.encode("utf-8") + b"\n")
-        socket.waitForBytesWritten(500)
+        socket.waitForBytesWritten(1000)
+        # Wait for the open window to confirm. Disconnecting right after writing can drop the
+        # message on Windows named pipes; without a confirmation this launch opens a window itself.
+        confirmed = socket.waitForReadyRead(2000) and bytes(socket.readLine()).strip() == b"ok"
         socket.disconnectFromServer()
-        return True
+        return confirmed
 
     def listen(self, handler) -> bool:
         from PySide6.QtNetwork import QLocalServer
@@ -81,7 +84,9 @@ class SingleInstance:
             def read(sock=socket):
                 if sock.canReadLine():
                     message = bytes(sock.readLine()).decode("utf-8", "replace").strip()[:64]
-                    sock.disconnectFromServer()
+                    sock.write(b"ok\n")
+                    sock.flush()
+                    sock.disconnectFromServer()  # waits for the reply to be written
                     if self.handler:
                         self.handler(message)
             socket.readyRead.connect(read)
